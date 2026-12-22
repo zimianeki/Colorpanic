@@ -1,0 +1,199 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COLOR PANIC!!</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:linear-gradient(145deg,#dff6ff,#e9e5ff,#ffe5f5);
+ font-family:Arial,sans-serif;color:#35466f;
+ min-height:100vh;text-align:center;padding:20px 14px;
+}
+h1{font-size:36px;letter-spacing:3px;margin:15px 0 5px}
+.sub{font-size:12px;letter-spacing:3px;color:#7185b5}
+.panel{
+ max-width:440px;margin:20px auto;background:#ffffffd9;
+ border:2px solid white;border-radius:25px;padding:20px;
+ box-shadow:0 10px 35px #849acb30;
+}
+.stats{display:flex;justify-content:space-around;font-weight:bold}
+.stat{font-size:12px}
+.stat strong{display:block;font-size:25px;margin-top:5px}
+#target{font-size:19px;font-weight:bold;margin:25px 0 10px}
+#colorName{font-size:35px;font-weight:900;margin:10px}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0}
+.tile{
+ aspect-ratio:1;border:4px solid white;border-radius:19px;
+ box-shadow:0 5px 12px #526b9b25;
+ cursor:pointer;transition:transform .1s;
+}
+.tile:active{transform:scale(.9)}
+button{
+ border:0;border-radius:30px;padding:14px 25px;
+ background:#668eea;color:white;font-size:16px;
+ font-weight:bold;cursor:pointer;margin:5px;
+}
+button:active{transform:scale(.96)}
+#message{font-weight:bold;min-height:25px}
+#overlay{padding:10px}
+.hidden{display:none}
+.small{font-size:12px;color:#8290aa}
+</style>
+</head>
+<body>
+<h1>💎 COLOR PANIC!!</h1>
+<div class="sub">HOW FAST CAN YOU TAP?</div>
+
+<div class="panel">
+ <div class="stats">
+  <div class="stat">SCORE<strong id="score">0</strong></div>
+  <div class="stat">TIME<strong id="time">30</strong></div>
+  <div class="stat">BEST<strong id="best">0</strong></div>
+ </div>
+
+ <div id="overlay">
+  <h2>Ready to play? ✨</h2>
+  <p>指定された色のタイルをタップ！</p>
+  <p class="small">30秒間でどこまでスコアを伸ばせる？</p>
+  <button onclick="startGame()">START GAME ♡</button>
+ </div>
+
+ <div id="game" class="hidden">
+  <div id="target">TAP THIS COLOR!</div>
+  <div id="colorName">BLUE 💙</div>
+  <div id="grid"></div>
+  <div id="message">コンボをつなげよう！</div>
+  <p class="small">MISSするとライフが減るよ ♥ ♥ ♥</p>
+  <div id="lives">♥ ♥ ♥</div>
+ </div>
+
+ <div id="result" class="hidden">
+  <h2>TIME UP!! 🎉</h2>
+  <div style="font-size:45px" id="finalScore">0</div>
+  <p>YOUR SCORE</p>
+  <h3 id="rank"></h3>
+  <button onclick="startGame()">RETRY ↻</button>
+  <button onclick="shareScore()">SHARE ♡</button>
+ </div>
+</div>
+
+<script>
+const colors=[
+ {name:"BLUE",emoji:"💙",value:"#5599ed"},
+ {name:"PINK",emoji:"💗",value:"#f38cbf"},
+ {name:"PURPLE",emoji:"💜",value:"#a78bea"},
+ {name:"YELLOW",emoji:"💛",value:"#f4c957"},
+ {name:"GREEN",emoji:"💚",value:"#72cba0"},
+ {name:"ORANGE",emoji:"🧡",value:"#f3a46b"}
+];
+
+let score=0,time=30,lives=3,combo=0;
+let target,playing=false,timer;
+let best=Number(localStorage.getItem("colorPanicBest")||0);
+
+document.getElementById("best").textContent=best;
+
+function randomColor(){
+ return colors[Math.floor(Math.random()*colors.length)];
+}
+
+function startGame(){
+ clearInterval(timer);
+ score=0;time=30;lives=3;combo=0;
+ playing=true;
+ document.getElementById("score").textContent=0;
+ document.getElementById("time").textContent=30;
+ document.getElementById("overlay").classList.add("hidden");
+ document.getElementById("result").classList.add("hidden");
+ document.getElementById("game").classList.remove("hidden");
+ document.getElementById("message").textContent="コンボをつなげよう！";
+ newRound();
+
+ timer=setInterval(()=>{
+  time--;
+  document.getElementById("time").textContent=time;
+  if(time<=0)endGame();
+ },1000);
+}
+
+function newRound(){
+ if(!playing)return;
+ target=randomColor();
+ document.getElementById("colorName").textContent=
+ target.name+" "+target.emoji;
+
+ let tiles=[target];
+ while(tiles.length<9){
+  let c=randomColor();
+  tiles.push(c);
+ }
+ tiles.sort(()=>Math.random()-.5);
+
+ let grid=document.getElementById("grid");
+ grid.innerHTML="";
+ tiles.forEach(c=>{
+  let tile=document.createElement("button");
+  tile.className="tile";
+  tile.style.background=c.value;
+  tile.setAttribute("aria-label",c.name);
+  tile.onclick=()=>tap(c);
+  grid.appendChild(tile);
+ });
+}
+
+function tap(c){
+ if(!playing)return;
+
+ if(c===target){
+  combo++;
+  let points=10+Math.min(combo,20)*2;
+  score+=points;
+  document.getElementById("message").textContent=
+   combo+" COMBO!! ✨ +"+points;
+ }else{
+  combo=0;
+  lives--;
+  document.getElementById("message").textContent="おしい！もう一度！";
+  document.getElementById("lives").textContent=
+   "♥ ".repeat(lives)+"♡ ".repeat(3-lives);
+  if(lives<=0){endGame();return;}
+ }
+ document.getElementById("score").textContent=score;
+ newRound();
+}
+
+function endGame(){
+ playing=false;
+ clearInterval(timer);
+ if(score>best){
+  best=score;
+  localStorage.setItem("colorPanicBest",best);
+ }
+ document.getElementById("best").textContent=best;
+ document.getElementById("game").classList.add("hidden");
+ document.getElementById("result").classList.remove("hidden");
+ document.getElementById("finalScore").textContent=score;
+ document.getElementById("rank").textContent=
+  score>=500?"🏆 COLOR MASTER!!":
+  score>=300?"💎 SUPER PLAYER!":
+  score>=150?"⭐ NICE PLAY!":"🌷 KEEP TRYING!";
+}
+
+function shareScore(){
+ const message="💎 COLOR PANIC!!\n私のスコアは "+score+" 点！\nあなたは何点取れる？";
+ if(navigator.share){
+  navigator.share({title:"COLOR PANIC!!",text:message}).catch(()=>{});
+ }else if(navigator.clipboard){
+  navigator.clipboard.writeText(message).then(()=>{
+   alert("スコアをコピーしたよ！");
+  }).catch(()=>alert(message));
+ }else{
+  alert(message);
+ }
+}
+</script>
+</body>
+</html>
